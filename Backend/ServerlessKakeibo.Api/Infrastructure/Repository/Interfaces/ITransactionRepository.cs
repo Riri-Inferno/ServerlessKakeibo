@@ -31,6 +31,16 @@ public interface ITransactionRepository
         CancellationToken ct = default);
 
     /// <summary>
+    /// 期間（開始以上・終了未満）と合計金額が一致する取引を取得（重複検知用、Items を含む）
+    /// </summary>
+    Task<List<TransactionEntity>> GetByDateRangeAndAmountAsync(
+        Guid userId,
+        DateTimeOffset start,
+        DateTimeOffset end,
+        decimal amountTotal,
+        CancellationToken ct = default);
+
+    /// <summary>
     /// 取引を更新用に取得(関連データを含む)
     /// </summary>
     Task<TransactionEntity?> GetForUpdateAsync(

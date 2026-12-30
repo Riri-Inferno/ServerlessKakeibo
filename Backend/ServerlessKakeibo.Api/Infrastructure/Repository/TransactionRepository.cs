@@ -129,6 +129,28 @@ public class TransactionRepository : ITransactionRepository
     }
 
     /// <summary>
+    /// 期間（開始以上・終了未満）と合計金額が一致する取引を取得（重複検知用、Items を含む）
+    /// </summary>
+    public async Task<List<TransactionEntity>> GetByDateRangeAndAmountAsync(
+        Guid userId,
+        DateTimeOffset start,
+        DateTimeOffset end,
+        decimal amountTotal,
+        CancellationToken ct = default)
+    {
+        return await _context.Transactions
+            .AsNoTracking()
+            .Include(t => t.Items)
+            .Where(t => t.UserId == userId
+                && !t.IsDeleted
+                && t.TransactionDate >= start
+                && t.TransactionDate < end
+                && t.AmountTotal == amountTotal)
+            .OrderBy(t => t.TransactionDate)
+            .ToListAsync(ct);
+    }
+
+    /// <summary>
     /// 取引を更新用に取得(関連データを含む)
     /// </summary>
     public async Task<TransactionEntity?> GetForUpdateAsync(

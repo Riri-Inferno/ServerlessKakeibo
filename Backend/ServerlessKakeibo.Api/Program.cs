@@ -215,6 +215,7 @@ builder.Services.AddScoped<ICategoryInitializationService, CategoryInitializatio
 builder.Services.AddScoped<IReceiptParsingUseCase, ReceiptParsingInteractor>();
 builder.Services.AddScoped<ITransactionQueryUseCase, TransactionQueryInteractor>();
 builder.Services.AddScoped<ITransactionCreateUseCase, TransactionCreateInteractor>();
+builder.Services.AddScoped<ITransactionBatchCreateUseCase, TransactionBatchCreateInteractor>();
 builder.Services.AddScoped<ITransactionUpdateUseCase, TransactionUpdateInteractor>();
 builder.Services.AddScoped<ITransactionDeleteUseCase, TransactionDeleteInteractor>();
 builder.Services.AddScoped<IGoogleLoginUseCase, GoogleLoginInteractor>();
@@ -284,6 +285,7 @@ builder.Services.AddScoped<ITransactionRepository, TransactionRepository>();
 builder.Services.AddScoped(typeof(IGenericReadRepository<>), typeof(GenericReadRepository<>));
 builder.Services.AddScoped(typeof(IGenericWriteRepository<>), typeof(GenericWriteRepository<>));
 builder.Services.AddScoped<ITransactionHelper, TransactionHelper>();
+builder.Services.AddScoped<IUserLock, UserLock>();
 builder.Services.AddScoped<IUserExternalLoginRepository, UserExternalLoginRepository>();
 builder.Services.AddScoped<IUserSettingsRepository, UserSettingsRepository>();
 builder.Services.AddScoped<ICategoryMasterRepository, CategoryMasterRepository>();

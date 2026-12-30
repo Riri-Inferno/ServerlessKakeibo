@@ -16,6 +16,14 @@ public class UpdateTransactionRequest
     public DateTimeOffset TransactionDate { get; set; }
 
     /// <summary>
+    /// 取引金額合計（収入のみ。省略した場合は今の金額のまま）
+    /// </summary>
+    /// <remarks>
+    /// 支出の合計は品目と税から計算するため、指定しても使わない。
+    /// </remarks>
+    public decimal? AmountTotal { get; set; }
+
+    /// <summary>
     /// 通貨コード(ISO 4217)
     /// </summary>
     [MaxLength(3)]
