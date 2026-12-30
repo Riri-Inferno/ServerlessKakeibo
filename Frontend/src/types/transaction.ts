@@ -283,6 +283,7 @@ export interface UpdateShopDetails {
  */
 export interface UpdateTransactionRequest {
   transactionDate: string;
+  amountTotal?: number; // 収入のみ（支出はサーバーが品目と税から計算する）
   currency?: string;
   payer?: string;
   payee?: string;
