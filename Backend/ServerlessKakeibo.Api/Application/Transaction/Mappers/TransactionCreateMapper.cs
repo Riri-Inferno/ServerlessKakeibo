@@ -149,6 +149,28 @@ public static class TransactionCreateMapper
     }
 
     /// <summary>
+    /// CreateTransactionRequest → Transaction (ドメインモデル) 変換（合計金額の計算に使う項目のみ）
+    /// </summary>
+    public static Domain.Transaction.Models.Transaction ToDomainModel(CreateTransactionRequest request)
+    {
+        return new Domain.Transaction.Models.Transaction
+        {
+            Type = request.Type,
+            AmountTotal = request.AmountTotal,
+            TaxInclusionType = request.TaxInclusionType ?? TaxInclusionType.Unknown,
+            Items = (request.Items ?? []).Select(i => new Domain.Transaction.Models.TransactionItem
+            {
+                ItemType = i.ItemType,
+                Amount = i.Amount,
+            }).ToList(),
+            Taxes = (request.Taxes ?? []).Select(t => new Domain.Receipt.Models.TaxDetail
+            {
+                TaxAmount = t.TaxAmount,
+            }).ToList(),
+        };
+    }
+
+    /// <summary>
     /// TransactionEntity → Transaction (ドメインモデル) 変換
     /// </summary>
     public static Domain.Transaction.Models.Transaction ToDomainModel(TransactionEntity entity)

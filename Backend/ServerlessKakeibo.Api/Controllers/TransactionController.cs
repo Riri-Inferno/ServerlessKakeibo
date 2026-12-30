@@ -243,6 +243,91 @@ public class TransactionController : ControllerBase
     }
 
     /// <summary>
+    /// 取引を一括作成
+    /// </summary>
+    [HttpPost("batch")]
+    [Authorize(
+        AuthenticationSchemes = ApiKeyAuthenticationDefaults.JwtOrApiKeySchemes,
+        Policy = ApiKeyAuthenticationDefaults.WritePolicy)]
+    [SwaggerOperation(
+        Summary = "取引を一括作成",
+        Description = "複数の取引を行ごとに登録する（最大100件）。一部の行が登録されなくても、ほかの行は登録される。\n\n" +
+                      "同じ日（日本時間）・同じ金額の取引がある行は登録せず、duplicates に既存の取引と一緒に返す。\n" +
+                      "別の取引と判断した行は、allowDuplicate: true を付けて再送すると登録される。")]
+    [ProducesResponseType(typeof(ApiResponse<TransactionBatchCreateResult>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiResponse<TransactionBatchCreateResult>), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ApiResponse<TransactionBatchCreateResult>), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ApiResponse<TransactionBatchCreateResult>), StatusCodes.Status409Conflict)]
+    [ProducesResponseType(typeof(ApiResponse<TransactionBatchCreateResult>), StatusCodes.Status500InternalServerError)]
+    public async Task<ActionResult<ApiResponse<TransactionBatchCreateResult>>> CreateTransactionBatchAsync(
+        [FromBody] CreateTransactionBatchRequest? request,
+        [FromServices] ITransactionBatchCreateUseCase useCase,
+        [FromServices] IHostEnvironment environment)
+    {
+        try
+        {
+            var userId = User.GetUserId();
+
+            // JSON を読み取れなかった場合。どこが不正かを返す
+            if (request == null)
+            {
+                var errors = ModelState.Values
+                    .SelectMany(v => v.Errors)
+                    .Select(e => e.ErrorMessage)
+                    .Where(m => !string.IsNullOrEmpty(m));
+
+                return BadRequest(
+                    ApiResponse<TransactionBatchCreateResult>.Fail(
+                        ApiStatus.InvalidRequest,
+                        $"リクエストの形式が不正です: {string.Join(", ", errors)}"
+                    )
+                );
+            }
+
+            var result = await useCase.ExecuteAsync(request, userId);
+
+            return Ok(ApiResponse<TransactionBatchCreateResult>.Success(result));
+        }
+        catch (UnauthorizedAccessException ex)
+        {
+            return Unauthorized(
+                ApiResponse<TransactionBatchCreateResult>.Fail(
+                    ApiStatus.Unauthorized,
+                    ex.Message
+                )
+            );
+        }
+        catch (ArgumentException ex)
+        {
+            return BadRequest(
+                ApiResponse<TransactionBatchCreateResult>.Fail(
+                    ApiStatus.InvalidRequest,
+                    ex.Message
+                )
+            );
+        }
+        catch (TimeoutException)
+        {
+            return Conflict(
+                ApiResponse<TransactionBatchCreateResult>.Fail(
+                    ApiStatus.Conflict,
+                    "別の一括登録を処理中のため、登録していません。少し待ってから、同じ内容を再送してください"
+                )
+            );
+        }
+        catch (Exception ex)
+        {
+            return StatusCode(
+                StatusCodes.Status500InternalServerError,
+                ApiResponse<TransactionBatchCreateResult>.Fail(
+                    ApiStatus.InternalError,
+                    environment.IsDevelopment() ? ex.ToString() : null
+                )
+            );
+        }
+    }
+
+    /// <summary>
     /// 取引を更新
     /// </summary>
     [HttpPut("{id:guid}")]
@@ -252,7 +337,8 @@ public class TransactionController : ControllerBase
     [SwaggerOperation(
         Summary = "取引を更新",
         Description = "既存の取引を更新する。\n\n" +
-                      "金額はサーバー側で自動計算されます（Items合計 + Taxes合計）。\n" +
+                      "支出の金額は、品目と税からサーバー側で計算します。\n" +
+                      "収入の金額は amountTotal を使います（省略した場合は今の金額のまま）。\n" +
                       "子エンティティ（Items, Taxes, ShopDetails）は Full Replace 方式です。")]
     [ProducesResponseType(typeof(ApiResponse<TransactionResult>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiResponse<TransactionResult>), StatusCodes.Status400BadRequest)]

@@ -80,7 +80,8 @@ const totalDifference = computed(() => {
 });
 
 const hasCalculationError = computed(() => {
-  return totalDifference.value > 1;
+  // 収入は、手取り額と明細の合計が違っていてもエラーではない
+  return props.type === TransactionType.Expense && totalDifference.value >= 1;
 });
 
 // 自動計算のv-model用

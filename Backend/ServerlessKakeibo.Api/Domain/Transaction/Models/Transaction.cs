@@ -22,6 +22,37 @@ public class Transaction
     public ShopDetails? ShopDetails { get; set; }
 
     /// <summary>
+    /// ドメインルール: 合計金額の計算
+    /// </summary>
+    /// <remarks>
+    /// 支出は項目の合計から計算し、税の扱いに応じて税額を足す。収入は AmountTotal をそのまま使う。
+    /// </remarks>
+    public decimal CalculateTotal()
+    {
+        if (Type != TransactionType.Expense)
+            return AmountTotal ?? 0;
+
+        var itemsTotal = Items.Sum(i => i.Amount ?? 0);
+
+        // 内税または非課税：項目の合計がそのまま合計
+        if (TaxInclusionType is TaxInclusionType.Inclusive or TaxInclusionType.NoTax)
+            return itemsTotal;
+
+        // 外税または不明：項目の合計 + 税額
+        return itemsTotal + Taxes.Sum(t => t.TaxAmount ?? 0);
+    }
+
+    /// <summary>
+    /// ドメインルール: 支出の合計金額が、計算した合計と一致すること（1円未満の差は端数として許容）
+    /// </summary>
+    /// <remarks>
+    /// 収入の項目は任意なので、常に一致とみなす。
+    /// </remarks>
+    public bool IsTotalConsistent()
+        => Type != TransactionType.Expense
+            || Math.Abs(CalculateTotal() - (AmountTotal ?? 0)) < 1.0m;
+
+    /// <summary>
     /// ドメインルール: 取引の整合性チェック
     /// </summary>
     public bool IsValid()
@@ -30,35 +61,8 @@ public class Transaction
         if (AmountTotal == null || AmountTotal <= 0)
             return false;
 
-        // 支出の場合のみ、項目合計の整合性をチェック
-        if (Type == TransactionType.Expense && Items.Any())
-        {
-            var itemsTotal = Items.Sum(i => i.Amount ?? 0);
-            var taxTotal = Taxes.Sum(t => t.TaxAmount ?? 0);
-
-            decimal calculatedTotal;
-
-            // 税の扱いに応じて期待される合計額を計算
-            if (TaxInclusionType == TaxInclusionType.Inclusive ||
-                TaxInclusionType == TaxInclusionType.NoTax)
-            {
-                // 内税または非課税：itemsTotal がそのまま合計
-                calculatedTotal = itemsTotal;
-            }
-            else // Exclusive または Unknown
-            {
-                // 外税：itemsTotal + 税額
-                calculatedTotal = itemsTotal + taxTotal;
-            }
-
-            // 1円以内の誤差を許容(丸め誤差対策)
-            if (Math.Abs(calculatedTotal - AmountTotal.Value) > 1.0m)
-                return false;
-        }
-
-        // 収入の場合は AmountTotal のみで OK（Items は任意）
-
-        return true;
+        // 項目がない支出は、ここでは不正としない（TransactionDomainService が別のエラーとして扱う）
+        return !Items.Any() || IsTotalConsistent();
     }
 
     /// <summary>

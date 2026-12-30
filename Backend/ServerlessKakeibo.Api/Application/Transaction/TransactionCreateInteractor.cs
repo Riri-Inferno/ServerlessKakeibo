@@ -1,6 +1,7 @@
 using ServerlessKakeibo.Api.Application.Transaction.Dto;
 using ServerlessKakeibo.Api.Application.Transaction.Mappers;
 using ServerlessKakeibo.Api.Application.Transaction.Usecases;
+using ServerlessKakeibo.Api.Common.Exceptions;
 using ServerlessKakeibo.Api.Contracts;
 using ServerlessKakeibo.Api.Domain.Transaction.Services;
 using ServerlessKakeibo.Api.Domain.ValueObjects;
@@ -67,92 +68,20 @@ public class TransactionCreateInteractor : ITransactionCreateUseCase
                 var transactionEntity = TransactionCreateMapper.ToEntity(
                     request, userId, tenantId);
 
-                // 3. 子エンティティの追加
-                // 支出の場合は Items から AmountTotal を再計算、収入の場合はリクエスト値を使用
-                var itemsTotal = transactionEntity.Items.Sum(i => i.Amount ?? 0);
-                var taxTotal = 0m;
-
-                if (request.Type == TransactionType.Expense)
+                // 3. 子エンティティの追加（収入の場合、Items と Taxes は任意）
+                foreach (var itemReq in request.Items ?? [])
                 {
-                    // Items を追加
-                    foreach (var itemReq in request.Items)
-                    {
-                        var itemEntity = TransactionCreateMapper.ToItemEntity(
-                            itemReq,
-                            transactionEntity.Id,
-                            userId,
-                            tenantId,
-                            request.Type);
-                        transactionEntity.Items.Add(itemEntity);
-                    }
-                    itemsTotal = transactionEntity.Items.Sum(i => i.Amount ?? 0);
-
-                    // Taxes を追加
-                    foreach (var taxReq in request.Taxes)
-                    {
-                        var taxEntity = TransactionCreateMapper.ToTaxEntity(
-                            taxReq, transactionEntity.Id, userId, tenantId);
-                        transactionEntity.Taxes.Add(taxEntity);
-                        taxTotal += taxEntity.TaxAmount ?? 0;
-                    }
-
-                    // 税の扱いに応じて AmountTotal を設定
-                    if (request.TaxInclusionType == TaxInclusionType.Inclusive ||
-                        request.TaxInclusionType == TaxInclusionType.NoTax)
-                    {
-                        // 内税または非課税：itemsTotal がそのまま合計
-                        transactionEntity.AmountTotal = itemsTotal;
-                    }
-                    else // Exclusive または Unknown
-                    {
-                        // 外税：itemsTotal + 税額
-                        transactionEntity.AmountTotal = itemsTotal + taxTotal;
-                    }
+                    transactionEntity.Items.Add(TransactionCreateMapper.ToItemEntity(
+                        itemReq, transactionEntity.Id, userId, tenantId, request.Type));
                 }
-                else // Income の場合
+
+                foreach (var taxReq in request.Taxes ?? [])
                 {
-                    // 収入の場合は Items は任意（あれば追加）
-                    if (request.Items != null)
-                    {
-                        foreach (var itemReq in request.Items)
-                        {
-                            var itemEntity = TransactionCreateMapper.ToItemEntity(
-                                itemReq,
-                                transactionEntity.Id,
-                                userId,
-                                tenantId,
-                                request.Type);
-                            transactionEntity.Items.Add(itemEntity);
-                        }
-                    }
-
-                    // 税金も任意（源泉徴収など）
-                    if (request.Taxes != null)
-                    {
-                        foreach (var taxReq in request.Taxes)
-                        {
-                            var taxEntity = TransactionCreateMapper.ToTaxEntity(
-                                taxReq, transactionEntity.Id, userId, tenantId);
-                            transactionEntity.Taxes.Add(taxEntity);
-                            taxTotal += taxEntity.TaxAmount ?? 0;
-                        }
-                    }
-
-                    // 収入の場合も税の扱いに応じて AmountTotal を調整
-                    if (itemsTotal > 0) // Items が存在する場合のみ再計算
-                    {
-                        if (request.TaxInclusionType == TaxInclusionType.Inclusive ||
-                            request.TaxInclusionType == TaxInclusionType.NoTax)
-                        {
-                            transactionEntity.AmountTotal = itemsTotal;
-                        }
-                        else // Exclusive または Unknown
-                        {
-                            transactionEntity.AmountTotal = itemsTotal + taxTotal;
-                        }
-                    }
-                    // itemsTotal が 0 の場合は request.AmountTotal をそのまま使用（既存の動作を維持）
+                    transactionEntity.Taxes.Add(TransactionCreateMapper.ToTaxEntity(
+                        taxReq, transactionEntity.Id, userId, tenantId));
                 }
+
+                transactionEntity.AmountTotal = TransactionCreateMapper.ToDomainModel(request).CalculateTotal();
 
                 // 4. ドメインモデルに変換して検証
                 var transactionDomain = TransactionCreateMapper.ToDomainModel(transactionEntity);
@@ -174,7 +103,7 @@ public class TransactionCreateInteractor : ITransactionCreateUseCase
                     {
                         var errorMessage = string.Join(", ", criticalErrors.Select(e => e.Message));
                         _logger.LogError("取引データに致命的エラーがあります: {Errors}", errorMessage);
-                        throw new InvalidOperationException($"取引データが不正です: {errorMessage}");
+                        throw new BusinessRuleException($"取引データが不正です: {errorMessage}");
                     }
 
                     if (validationWarnings.Any())

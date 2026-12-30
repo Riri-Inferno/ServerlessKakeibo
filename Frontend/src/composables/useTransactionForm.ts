@@ -239,6 +239,11 @@ export function useTransactionForm() {
     try {
       const request: UpdateTransactionRequest = {
         transactionDate: transactionDate.value,
+        // 支出の合計はサーバーが品目と税から計算する
+        amountTotal:
+          type.value === TransactionType.Income
+            ? amountTotal.value!
+            : undefined,
         currency: "JPY",
         payer: payer.value || undefined,
         payee: payee.value || undefined,
@@ -301,17 +306,23 @@ export function useTransactionForm() {
       return false;
     }
 
-    // 新規作成時のみ金額チェック（更新時はサーバー側で計算）
-    if (!isUpdate) {
+    // 支出の更新では、合計をサーバーが品目と税から計算するのでチェックしない
+    if (!isUpdate || type.value === TransactionType.Income) {
       if (!amountTotal.value || amountTotal.value <= 0) {
         errorMessage.value = "金額は0より大きい値を入力してください";
         return false;
       }
 
-      if (items.value.length > 0 && !isAutoCalculate.value) {
+      // 収入は、手取り額と明細の合計が違うことがあるので比べない
+      if (
+        type.value === TransactionType.Expense &&
+        items.value.length > 0 &&
+        !isAutoCalculate.value
+      ) {
         const diff = Math.abs(calculatedTotal.value - amountTotal.value);
 
-        if (diff > 1) {
+        // 1円未満の差は端数として許容する（サーバーの一括登録と同じ基準）
+        if (diff >= 1) {
           // 税区分に応じたメッセージ
           const taxTypeLabel =
             taxInclusionType.value === "Inclusive"
