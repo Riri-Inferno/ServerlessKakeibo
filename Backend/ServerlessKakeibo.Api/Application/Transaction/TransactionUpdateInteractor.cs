@@ -94,7 +94,7 @@ public class TransactionUpdateInteractor : ITransactionUpdateUseCase
 
                 // 4.新しい取引エンティティを作成
                 var newEntity = CreateTransactionEntity(
-                    transactionId, request, userId, tenantId, existingType);
+                    transactionId, request, userId, tenantId, existingType, existingEntity.AmountTotal);
 
                 // 既存の添付情報を引き継ぐ
                 newEntity.SourceUrl = existingEntity.SourceUrl;
@@ -170,7 +170,8 @@ public class TransactionUpdateInteractor : ITransactionUpdateUseCase
     UpdateTransactionRequest request,
     Guid userId,
     Guid tenantId,
-    TransactionType existingType)
+    TransactionType existingType,
+    decimal? existingAmountTotal)
     {
         var now = DateTimeOffset.UtcNow;
 
@@ -271,22 +272,9 @@ public class TransactionUpdateInteractor : ITransactionUpdateUseCase
             );
         }
 
-        // 金額計算：Items + Taxes（税の扱いに応じて）
-        var itemsTotal = entity.Items.Sum(i => i.Amount ?? 0);
-        var taxTotal = entity.Taxes.Sum(t => t.TaxAmount ?? 0);
-
-        // 税の扱いに応じて AmountTotal を設定
-        if (request.TaxInclusionType == TaxInclusionType.Inclusive ||
-            request.TaxInclusionType == TaxInclusionType.NoTax)
-        {
-            // 内税または非課税：itemsTotal がそのまま合計
-            entity.AmountTotal = itemsTotal;
-        }
-        else // Exclusive または Unknown
-        {
-            // 外税：itemsTotal + 税額
-            entity.AmountTotal = itemsTotal + taxTotal;
-        }
+        // 支出は品目と税から計算する。収入は、送られた合計（省略時は今の合計）をそのまま使う
+        entity.AmountTotal = request.AmountTotal ?? existingAmountTotal;
+        entity.AmountTotal = TransactionCreateMapper.ToDomainModel(entity).CalculateTotal();
 
         return entity;
     }

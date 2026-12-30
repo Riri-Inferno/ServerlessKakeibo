@@ -337,7 +337,8 @@ public class TransactionController : ControllerBase
     [SwaggerOperation(
         Summary = "取引を更新",
         Description = "既存の取引を更新する。\n\n" +
-                      "金額はサーバー側で自動計算されます（Items合計 + Taxes合計）。\n" +
+                      "支出の金額は、品目と税からサーバー側で計算します。\n" +
+                      "収入の金額は amountTotal を使います（省略した場合は今の金額のまま）。\n" +
                       "子エンティティ（Items, Taxes, ShopDetails）は Full Replace 方式です。")]
     [ProducesResponseType(typeof(ApiResponse<TransactionResult>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiResponse<TransactionResult>), StatusCodes.Status400BadRequest)]
