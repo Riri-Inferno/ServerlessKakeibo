@@ -158,7 +158,12 @@ const handleDeny = () => {
         <div class="space-y-2">
           <BaseText variant="body" weight="medium">許可する内容</BaseText>
           <label class="flex items-start gap-2 opacity-80">
-            <input type="checkbox" checked disabled class="mt-1" />
+            <input
+              type="checkbox"
+              checked
+              disabled
+              class="mt-1 appearance-auto"
+            />
             <span class="text-sm">
               家計簿を読み取る（取引、カテゴリ、集計）
             </span>
@@ -171,7 +176,7 @@ const handleDeny = () => {
               v-model="allowWrite"
               type="checkbox"
               :disabled="!canRequestWrite"
-              class="mt-1"
+              class="mt-1 appearance-auto"
             />
             <span class="text-sm">
               家計簿に書き込む（取引やカテゴリの登録・更新・削除）
