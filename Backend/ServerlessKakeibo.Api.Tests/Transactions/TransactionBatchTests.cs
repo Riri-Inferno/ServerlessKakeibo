@@ -354,6 +354,16 @@ public class TransactionBatchTests(ApiFixture api) : IClassFixture<ApiFixture>, 
         (await GetSavedAsync()).ShouldHaveSingleItem().AmountTotal.ShouldBe(250_000);
     }
 
+    [Fact]
+    public async Task カテゴリ以外の理由で保存に失敗したときは_カテゴリのせいにせず_内部の情報も返さない()
+    {
+        // PostgreSQL の text は NUL 文字を保存できない
+        var result = await PostBatchAsync(Row(Noon, 100, r => r["payee"] = "店\0"), Row(Noon, 200));
+
+        result.Errors.ShouldHaveSingleItem().Message.ShouldBe("登録中にエラーが発生しました");
+        result.CreatedIndexes.ShouldBe([1]);
+    }
+
     public static TheoryData<string, string> InvalidRows => new()
     {
         { "null", "取引が空です" },

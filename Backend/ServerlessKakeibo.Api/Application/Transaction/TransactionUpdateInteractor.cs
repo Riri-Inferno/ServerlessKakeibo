@@ -1,5 +1,6 @@
 using ServerlessKakeibo.Api.Application.Transaction.Dto;
 using ServerlessKakeibo.Api.Application.Transaction.Usecases;
+using ServerlessKakeibo.Api.Common.Exceptions;
 using ServerlessKakeibo.Api.Contracts;
 using ServerlessKakeibo.Api.Domain.Transaction.Services;
 using ServerlessKakeibo.Api.Domain.ValueObjects;
@@ -118,7 +119,7 @@ public class TransactionUpdateInteractor : ITransactionUpdateUseCase
                     {
                         var errorMessage = string.Join(", ", criticalErrors.Select(e => e.Message));
                         _logger.LogError("取引データに致命的エラーがあります: {Errors}", errorMessage);
-                        throw new InvalidOperationException($"取引データが不正です: {errorMessage}");
+                        throw new BusinessRuleException($"取引データが不正です: {errorMessage}");
                     }
 
                     if (validationWarnings.Any())

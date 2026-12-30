@@ -1,8 +1,10 @@
 using System.ComponentModel.DataAnnotations;
 using Microsoft.EntityFrameworkCore;
+using Npgsql;
 using ServerlessKakeibo.Api.Application.Transaction.Dto;
 using ServerlessKakeibo.Api.Application.Transaction.Mappers;
 using ServerlessKakeibo.Api.Application.Transaction.Usecases;
+using ServerlessKakeibo.Api.Common.Exceptions;
 using ServerlessKakeibo.Api.Common.Helpers;
 using ServerlessKakeibo.Api.Contracts;
 using ServerlessKakeibo.Api.Infrastructure.Data.Entities;
@@ -211,8 +213,10 @@ public class TransactionBatchCreateInteractor : ITransactionBatchCreateUseCase
 
     private static string ToErrorMessage(Exception ex) => ex switch
     {
-        DbUpdateException => "保存に失敗しました。カテゴリIDが正しいか確認してください",
-        InvalidOperationException or KeyNotFoundException => ex.Message,
+        BusinessRuleException => ex.Message,
+        DbUpdateException { InnerException: PostgresException { SqlState: PostgresErrorCodes.ForeignKeyViolation } }
+            => "保存に失敗しました。カテゴリIDが正しいか確認してください",
+        // 上のどれでもない例外は、内部の情報を含むことがあるので中身を返さない（ログには残る）
         _ => "登録中にエラーが発生しました"
     };
 
