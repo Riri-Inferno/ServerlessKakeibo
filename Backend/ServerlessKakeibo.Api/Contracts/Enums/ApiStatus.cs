@@ -61,5 +61,12 @@ public enum ApiStatus
     /// 500 Internal Server Error
     /// </summary>
     [JsonConverter(typeof(JsonStringEnumConverter))]
-    InternalError
+    InternalError,
+
+    /// <summary>
+    /// 失敗：同じユーザーの別の処理と競合
+    /// 409 Conflict
+    /// </summary>
+    [JsonConverter(typeof(JsonStringEnumConverter))]
+    Conflict
 }
